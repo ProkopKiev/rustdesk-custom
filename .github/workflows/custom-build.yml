@@ -1,0 +1,32 @@
+name: Build custom RustDesk client
+
+on:
+  workflow_dispatch:
+
+# The reused upstream pipeline publishes every artifact to a rolling
+# prerelease named after `upload-tag` (here: `custom`), so it needs write
+# access. Artifacts are also available under the run's "Artifacts" section.
+permissions:
+  contents: write
+
+concurrency:
+  group: custom-build
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify custom patch
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify baked-in server and disabled update check
+        run: python3 custom/apply.py --check
+
+  build:
+    name: Build artifacts
+    needs: verify
+    uses: ./.github/workflows/flutter-build.yml
+    secrets: inherit
+    with:
+      upload-artifact: true
+      upload-tag: custom

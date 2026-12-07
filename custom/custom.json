@@ -1,0 +1,9 @@
+{
+  "rustdesk_version": "1.4.9",
+  "id_server": "rust.prokop.pp.ua",
+  "relay_server": "",
+  "public_key": "4cAMV9ADZnJIwxJ2PdU4J7mvXxc+SP+fTfrfQERgzKA=",
+  "api_server": "",
+  "disable_update_check": true,
+  "lock_to_server": false
+}
