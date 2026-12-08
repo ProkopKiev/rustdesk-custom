@@ -13,6 +13,7 @@
 | Публічний ключ | `4cAMV9ADZnJIwxJ2PdU4J7mvXxc+SP+fTfrfQERgzKA=` |
 | API server | вимкнено (у вас OSS-сервер без `21114`) |
 | Перевірка оновлень | вимкнена |
+| Зміна сервера в клієнті | заблокована (пункт «ID/Relay Server» приховано, значення не записуються в конфіг) |
 
 Значення лежать у `custom/custom.json`. Приватний ключ сервера сюди **не**
 кладеться — тільки публічний (`id_ed25519.pub`).
@@ -22,18 +23,43 @@
 - `libs/hbb_common/src/config.rs`
   - `RENDEZVOUS_SERVERS` → ваш сервер;
   - `RS_PUB_KEY` → ваш публічний ключ;
-  - `get_rendezvous_server()` / `get_rendezvous_servers()` — зашитий сервер
-    має пріоритет над старим `RustDesk2.toml` і legacy-опцією
-    `rendezvous-servers`;
-  - `get_options()` показує сервер і ключ у Settings → Network.
+  - `get_rendezvous_server()` / `get_rendezvous_servers()` повертають тільки
+    зашитий сервер — ні `RustDesk2.toml`, ні імʼя exe, ні опції не впливають;
+  - `LOCKED_OPTIONS` + `locked_option()`: `custom-rendezvous-server`, `key`,
+    `relay-server`, `api-server` не можна перезаписати;
+  - `get_options()` накладає ці значення після всіх інших джерел;
+  - `get_option()` повертає locked-значення навіть якщо у файлі лишилось
+    старе;
+  - `purify_options()` / `is_option_can_save()` відхиляють запис locked-ключів
+    (налаштування, deep link `rustdesk://config`, командний рядок).
 - `src/common.rs`
   - `check_software_update()` і `do_check_software_update()` більше не ходять
     на `api.rustdesk.com`;
   - `get_api_server_()` більше не падає на `admin.rustdesk.com`; для OSS
-    повертає порожній URL.
+    повертає порожній URL;
+  - `get_builtin_option("hide-server-settings")` завжди `Y` — сторінка
+    «ID/Relay Server» не показується на десктопі й на мобільних.
 
 `libs/hbb_common` у цьому репозиторії вендорено (це вже не git-submodule),
 тому патч лежить у репозиторії, а не в окремому коміті сабмодуля.
+
+### Блокування сервера
+
+`lock_to_server: true` у `custom/custom.json` вмикає жорстке блокування:
+
+- пункт **Settings → Network → ID/Relay Server** не показується (десктоп і
+  мобільні);
+- `get_option()` для `custom-rendezvous-server`, `key`, `relay-server`,
+  `api-server` завжди повертає зашите значення, навіть якщо в
+  `RustDesk2.toml` лишилось старе;
+- `set_option()` / deep link `rustdesk://config` / командний рядок не можуть
+  записати ці ключі — значення відкидаються ще до збереження;
+- `get_rendezvous_server()` більше не читає `EXE_RENDEZVOUS_SERVER`, тож
+  перейменування exe на чужий ліцензійний рядок не перемикає сервер.
+
+Патч **незворотний**: `apply.py` не вміє відкочувати зміни. Щоб знову
+дозволити зміну сервера, треба прибрати відповідні правки в коді (revert
+коміту) і поставити `lock_to_server: false`.
 
 ## Чому стоковий клієнт усе одно ходив на сервери RustDesk
 

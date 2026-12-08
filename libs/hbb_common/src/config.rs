@@ -120,6 +120,24 @@ const CHARS: &[char] = &[
 pub const RENDEZVOUS_SERVERS: &[&str] = &["rust.prokop.pp.ua"];
 pub const RS_PUB_KEY: &str = "4cAMV9ADZnJIwxJ2PdU4J7mvXxc+SP+fTfrfQERgzKA=";
 
+// Custom build: server settings that the user must not override.
+// These values win over RustDesk2.toml, deep links, the settings UI
+// and the command line.
+pub const LOCKED_OPTIONS: &[(&str, &str)] = &[
+    ("custom-rendezvous-server", "rust.prokop.pp.ua"),
+    ("key", "4cAMV9ADZnJIwxJ2PdU4J7mvXxc+SP+fTfrfQERgzKA="),
+    ("relay-server", ""),
+    ("api-server", ""),
+];
+
+#[inline]
+pub fn locked_option(k: &str) -> Option<&'static str> {
+    LOCKED_OPTIONS
+        .iter()
+        .find(|(name, _)| *name == k)
+        .map(|(_, value)| *value)
+}
+
 pub const RENDEZVOUS_PORT: i32 = 21116;
 pub const RELAY_PORT: i32 = 21117;
 pub const WS_RENDEZVOUS_PORT: i32 = 21118;
@@ -911,19 +929,12 @@ impl Config {
     }
 
     pub fn get_rendezvous_server() -> String {
-        let mut rendezvous_server = EXE_RENDEZVOUS_SERVER.read().unwrap().clone();
-        if rendezvous_server.is_empty() {
-            rendezvous_server = Self::get_option("custom-rendezvous-server");
-        }
-        if rendezvous_server.is_empty() {
-            rendezvous_server = Self::get_rendezvous_servers()
-                .drain(..)
-                .next()
-                .unwrap_or_default();
-        }
-        if rendezvous_server.is_empty() {
-            rendezvous_server = CONFIG2.read().unwrap().rendezvous_server.clone();
-        }
+        // Custom build: the server is locked, nothing can override it.
+        let mut rendezvous_server = RENDEZVOUS_SERVERS
+            .first()
+            .copied()
+            .unwrap_or_default()
+            .to_owned();
         if !rendezvous_server.contains(':') {
             rendezvous_server = format!("{rendezvous_server}:{RENDEZVOUS_PORT}");
         }
@@ -931,14 +942,6 @@ impl Config {
     }
 
     pub fn get_rendezvous_servers() -> Vec<String> {
-        let s = EXE_RENDEZVOUS_SERVER.read().unwrap().clone();
-        if !s.is_empty() {
-            return vec![s];
-        }
-        let s = Self::get_option("custom-rendezvous-server");
-        if !s.is_empty() {
-            return vec![s];
-        }
         RENDEZVOUS_SERVERS.iter().map(|x| x.to_string()).collect()
     }
 
@@ -1206,16 +1209,17 @@ impl Config {
         let mut res = DEFAULT_SETTINGS.read().unwrap().clone();
         res.extend(CONFIG2.read().unwrap().options.clone());
         res.extend(OVERWRITE_SETTINGS.read().unwrap().clone());
-        // Custom build: expose baked defaults in Settings -> Network.
-        res.entry("custom-rendezvous-server".to_owned())
-            .or_insert_with(|| RENDEZVOUS_SERVERS.first().copied().unwrap_or("").to_string());
-        res.entry("key".to_owned())
-            .or_insert_with(|| RS_PUB_KEY.to_owned());
+        // Custom build: locked server settings win over everything else.
+        for (k, v) in LOCKED_OPTIONS {
+            res.insert((*k).to_owned(), (*v).to_owned());
+        }
         res
     }
 
     #[inline]
     fn purify_options(v: &mut HashMap<String, String>) {
+        // Custom build: locked server settings are never written to disk.
+        v.retain(|k, _| locked_option(k).is_none());
         v.retain(|k, v| is_option_can_save(&OVERWRITE_SETTINGS, k, &DEFAULT_SETTINGS, v));
     }
 
@@ -1230,6 +1234,9 @@ impl Config {
     }
 
     pub fn get_option(k: &str) -> String {
+        if let Some(v) = locked_option(k) {
+            return v.to_owned();
+        }
         get_or(
             &OVERWRITE_SETTINGS,
             &CONFIG2.read().unwrap().options,
@@ -2750,6 +2757,9 @@ fn is_option_can_save(
     defaults: &RwLock<HashMap<String, String>>,
     v: &str,
 ) -> bool {
+    if locked_option(k).is_some() {
+        return false;
+    }
     if overwrite.read().unwrap().contains_key(k)
         || defaults.read().unwrap().get(k).map_or(false, |x| x == v)
     {

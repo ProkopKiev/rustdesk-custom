@@ -84,14 +84,12 @@ def patch_config(cfg: dict) -> None:
     def rendezvous_functions(lock: bool) -> str:
         if lock:
             server = '''    pub fn get_rendezvous_server() -> String {
-        let mut rendezvous_server = EXE_RENDEZVOUS_SERVER.read().unwrap().clone();
-        if rendezvous_server.is_empty() {
-            rendezvous_server = RENDEZVOUS_SERVERS
-                .first()
-                .copied()
-                .unwrap_or_default()
-                .to_owned();
-        }
+        // Custom build: the server is locked, nothing can override it.
+        let mut rendezvous_server = RENDEZVOUS_SERVERS
+            .first()
+            .copied()
+            .unwrap_or_default()
+            .to_owned();
         if !rendezvous_server.contains(':') {
             rendezvous_server = format!("{rendezvous_server}:{RENDEZVOUS_PORT}");
         }
@@ -99,10 +97,6 @@ def patch_config(cfg: dict) -> None:
     }
 
     pub fn get_rendezvous_servers() -> Vec<String> {
-        let s = EXE_RENDEZVOUS_SERVER.read().unwrap().clone();
-        if !s.is_empty() {
-            return vec![s];
-        }
         RENDEZVOUS_SERVERS.iter().map(|x| x.to_string()).collect()
     }
 '''
@@ -170,8 +164,115 @@ def patch_version_url() -> None:
     write(rel, text)
 
 
+def patch_locked_options(cfg: dict) -> None:
+    """Make the server settings impossible to override (lock_to_server=true)."""
+    if not cfg.get("lock_to_server", False):
+        return
+
+    rel = "libs/hbb_common/src/config.rs"
+    text = read(rel)
+
+    id_server = cfg["id_server"].strip()
+    public_key = cfg["public_key"].strip()
+    api_server = cfg.get("api_server", "").strip()
+    relay_server = cfg.get("relay_server", "").strip()
+
+    locked = [
+        ("custom-rendezvous-server", id_server),
+        ("key", public_key),
+        ("relay-server", relay_server),
+        ("api-server", api_server),
+    ]
+    def rust_str(value: str) -> str:
+        return value.replace("\\", "\\\\").replace('"', '\\"')
+
+    entries = "".join(
+        f'    ("{rust_str(k)}", "{rust_str(v)}"),\n' for k, v in locked
+    )
+    table = (
+        "// Custom build: server settings that the user must not override.\n"
+        "// These values win over RustDesk2.toml, deep links, the settings UI\n"
+        "// and the command line.\n"
+        "pub const LOCKED_OPTIONS: &[(&str, &str)] = &[\n"
+        f"{entries}"
+        "];\n"
+        "\n"
+        "#[inline]\n"
+        "pub fn locked_option(k: &str) -> Option<&'static str> {\n"
+        "    LOCKED_OPTIONS\n"
+        "        .iter()\n"
+        "        .find(|(name, _)| *name == k)\n"
+        "        .map(|(_, value)| *value)\n"
+        "}\n"
+        "\n"
+    )
+    anchor = "pub const RENDEZVOUS_PORT: i32 = 21116;"
+    if "pub const LOCKED_OPTIONS" not in text:
+        text = replace_once(text, anchor, table + anchor, rel)
+
+    # get_options(): locked values are applied after every other source.
+    pattern = re.compile(
+        r"    pub fn get_options\(\) -> HashMap<String, String> \{.*?\n    \}\n\n"
+        r"    #\[inline\]\n    fn purify_options\(v: &mut HashMap<String, String>\) \{.*?\n    \}\n",
+        re.S,
+    )
+    options_block = '''    pub fn get_options() -> HashMap<String, String> {
+        let mut res = DEFAULT_SETTINGS.read().unwrap().clone();
+        res.extend(CONFIG2.read().unwrap().options.clone());
+        res.extend(OVERWRITE_SETTINGS.read().unwrap().clone());
+        // Custom build: locked server settings win over everything else.
+        for (k, v) in LOCKED_OPTIONS {
+            res.insert((*k).to_owned(), (*v).to_owned());
+        }
+        res
+    }
+
+    #[inline]
+    fn purify_options(v: &mut HashMap<String, String>) {
+        // Custom build: locked server settings are never written to disk.
+        v.retain(|k, _| locked_option(k).is_none());
+        v.retain(|k, v| is_option_can_save(&OVERWRITE_SETTINGS, k, &DEFAULT_SETTINGS, v));
+    }
+'''
+    if "// Custom build: locked server settings win over everything else." not in text:
+        text, n = pattern.subn(options_block, text, count=1)
+        if n != 1:
+            fail(f"could not replace get_options/purify_options in {rel}")
+
+    # get_option(): short-circuit reads, even if the toml still holds an old value.
+    old_get = '''    pub fn get_option(k: &str) -> String {
+        get_or(
+            &OVERWRITE_SETTINGS,'''
+    new_get = '''    pub fn get_option(k: &str) -> String {
+        if let Some(v) = locked_option(k) {
+            return v.to_owned();
+        }
+        get_or(
+            &OVERWRITE_SETTINGS,'''
+    if "if let Some(v) = locked_option(k) {" not in text:
+        text = replace_once(text, old_get, new_get, rel)
+
+    # set_option()/is_option_can_save(): reject writes for locked keys.
+    old_save = '''    v: &str,
+) -> bool {
+    if overwrite.read().unwrap().contains_key(k)'''
+    new_save = '''    v: &str,
+) -> bool {
+    if locked_option(k).is_some() {
+        return false;
+    }
+    if overwrite.read().unwrap().contains_key(k)'''
+    if "if locked_option(k).is_some() {" not in text:
+        text = replace_once(text, old_save, new_save, rel)
+
+    write(rel, text)
+
+
 def patch_options_ui(cfg: dict) -> None:
     """Show the baked-in values in Settings -> Network without writing them to disk."""
+    if cfg.get("lock_to_server", False):
+        # patch_locked_options() writes its own, stricter version of the block.
+        return
     rel = "libs/hbb_common/src/config.rs"
     text = read(rel)
     marker = "// Custom build: expose baked defaults in Settings -> Network."
@@ -204,6 +305,21 @@ def patch_options_ui(cfg: dict) -> None:
 def patch_common(cfg: dict) -> None:
     rel = "src/common.rs"
     text = read(rel)
+
+    if cfg.get("hide_server_settings", True) and cfg.get("lock_to_server", False):
+        marker = "// Custom build: server settings UI is hidden."
+        if marker not in text:
+            old_builtin = '''pub fn get_builtin_option(key: &str) -> String {
+    config::BUILTIN_SETTINGS
+'''
+            new_builtin = '''pub fn get_builtin_option(key: &str) -> String {
+    // Custom build: server settings UI is hidden.
+    if key == keys::OPTION_HIDE_SERVER_SETTINGS {
+        return "Y".to_owned();
+    }
+    config::BUILTIN_SETTINGS
+'''
+            text = replace_once(text, old_builtin, new_builtin, rel)
 
     if cfg.get("disable_update_check", True):
         old_check = '''pub fn check_software_update() {
@@ -310,6 +426,25 @@ def verify(cfg: dict) -> None:
     ):
         fail("verification failed: version URL marker not found")
 
+    if cfg.get("lock_to_server", False):
+        for item in (
+            "pub const LOCKED_OPTIONS",
+            f'("custom-rendezvous-server", "{cfg["id_server"]}")',
+            "// Custom build: locked server settings win over everything else.",
+            "if let Some(v) = locked_option(k) {",
+            "if locked_option(k).is_some() {",
+        ):
+            if item not in cfg_text:
+                fail(f"verification failed: locked-options marker not found: {item!r}")
+        rendezvous = re.search(
+            r"pub fn get_rendezvous_server\(\) -> String \{.*?\n    \}", cfg_text, re.S
+        )
+        if not rendezvous or "EXE_RENDEZVOUS_SERVER" in rendezvous.group(0):
+            fail("verification failed: rendezvous server still honors EXE_RENDEZVOUS_SERVER")
+        if cfg.get("hide_server_settings", True):
+            if "// Custom build: server settings UI is hidden." not in common_text:
+                fail("verification failed: hide-server-settings hook not found")
+
     print("custom patch verified:")
     print(f"  ID server : {cfg['id_server']}")
     print(f"  API server: {cfg.get('api_server') or '<disabled>'}")
@@ -329,6 +464,7 @@ def main() -> None:
 
     patch_config(cfg)
     patch_options_ui(cfg)
+    patch_locked_options(cfg)
     patch_version_url()
     patch_common(cfg)
     verify(cfg)

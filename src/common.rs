@@ -2211,6 +2211,10 @@ pub fn get_hwid() -> Bytes {
 
 #[inline]
 pub fn get_builtin_option(key: &str) -> String {
+    // Custom build: server settings UI is hidden.
+    if key == keys::OPTION_HIDE_SERVER_SETTINGS {
+        return "Y".to_owned();
+    }
     config::BUILTIN_SETTINGS
         .read()
         .unwrap()
