@@ -666,7 +666,10 @@ jobs:
             }
           - {
               target: aarch64-apple-darwin,
-              os: macos-14,
+              # GitHub retired the macos-14 label for arm64 hosted runners; current
+              # arm64 labels per docs are macos-15 / macos-26 / macos-latest.
+              # "macos-14" now fails with: The configuration 'macos-14-arm64-us-default' is not supported.
+              os: macos-15,
               # extra-build-args: "--disable-flutter-texture-render", # disable this for mac, because we see a lot of users reporting flickering both on arm and x64, and we can not confirm if texture rendering has better performance if htere is no vram, https://github.com/rustdesk/rustdesk/issues/6296
               extra-build-args: "--screencapturekit",
               arch: aarch64,
