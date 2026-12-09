@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Стан сервісу — rust.prokop.pp.ua</title>
+<meta name="description" content="Стан ID-сервера, relay, вебклієнта та сторінки завантажень rust.prokop.pp.ua.">
+<meta name="theme-color" content="#0a0f1e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ctext x='16' y='23' font-family='Arial' font-size='19' font-weight='bold' fill='white' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0a0f1e; --bg2:#0d1428; --card:#111a33; --card2:#16203c; --line:#22304f;
+  --text:#e8eefc; --muted:#93a2c4; --accent:#4f8cff; --ok:#22c55e; --bad:#ef4444;
+  --warn:#f59e0b; --shadow:0 18px 50px rgba(0,0,0,.35); --bar-empty:#243252;
+}
+html[data-theme="light"]{
+  --bg:#f2f5fb; --bg2:#e9eefa; --card:#ffffff; --card2:#f4f7fe; --line:#dbe3f2;
+  --text:#0f1a33; --muted:#5a6b8c; --accent:#2563eb; --ok:#16a34a; --bad:#dc2626;
+  --warn:#b45309; --shadow:0 18px 50px rgba(24,40,80,.12); --bar-empty:#dbe4f5;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1100px 600px at 15% -10%, rgba(79,140,255,.16), transparent 60%),
+             radial-gradient(900px 550px at 95% 0%, rgba(34,197,94,.10), transparent 55%), var(--bg);
+  color:var(--text); font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  min-height:100vh;
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1060px;margin:0 auto;padding:34px 22px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.nav{display:flex;gap:10px;flex-wrap:wrap}
+.nav a{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:8px 14px;color:var(--text);font-size:14px}
+.nav a:hover{border-color:var(--accent);text-decoration:none}
+.theme-toggle{
+  display:inline-flex;align-items:center;gap:8px;background:var(--card);color:var(--text);
+  border:1px solid var(--line);border-radius:11px;padding:8px 14px;font:inherit;font-size:14px;cursor:pointer;
+}
+.theme-toggle:hover{border-color:var(--accent)}
+.theme-toggle svg{width:18px;height:18px}
+html[data-theme="dark"] .i-sun{display:none}
+html[data-theme="light"] .i-moon{display:none}
+header{margin:26px 0 20px}
+h1{font-size:clamp(26px,3.6vw,38px);line-height:1.15;margin:0 0 10px;letter-spacing:-.02em}
+.sub{color:var(--muted);margin:0;max-width:760px}
+.badges{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}
+.badge{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--card);
+  color:var(--text);padding:7px 13px;border-radius:999px;font-size:13.5px}
+.badge .dot{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.badge.ok .dot{background:var(--ok);box-shadow:0 0 0 4px rgba(34,197,94,.15)}
+.badge.bad .dot{background:var(--bad);box-shadow:0 0 0 4px rgba(239,68,68,.15)}
+.badge.warn .dot{background:var(--warn);box-shadow:0 0 0 4px rgba(245,158,11,.15)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:18px 0 8px}
+.card{background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);
+  border-radius:16px;padding:18px;box-shadow:var(--shadow)}
+.chead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.cname{font-weight:650;font-size:15.5px}
+.cdet{color:var(--muted);font-size:12.5px;margin-top:3px;word-break:break-word}
+.pill{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.pill.ok{color:#86efac;border-color:rgba(34,197,94,.45);background:rgba(34,197,94,.10)}
+.pill.bad{color:#fca5a5;border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.12)}
+html[data-theme="light"] .pill.ok{color:#15803d}
+html[data-theme="light"] .pill.bad{color:#b91c1c}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:12.5px;margin:14px 0 7px}
+.bars{display:flex;gap:2px;height:30px;align-items:flex-end}
+.bars i{flex:1;min-width:2px;border-radius:2px;background:var(--ok);height:100%;opacity:.85}
+.bars i.bad{background:var(--bad);height:100%}
+.bars i.empty{background:var(--bar-empty);height:35%}
+.bars i:hover{opacity:1}
+.host{margin-top:22px}
+.host .card{padding:20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:12px}
+.stat{background:var(--bg2);border:1px solid var(--line);border-radius:13px;padding:14px}
+.stat .k{color:var(--muted);font-size:12.5px;margin-bottom:5px}
+.stat .v{font-size:19px;font-weight:650}
+.stat .v small{font-size:12.5px;color:var(--muted);font-weight:400}
+.bar{height:7px;border-radius:999px;background:var(--bar-empty);margin-top:9px;overflow:hidden}
+.bar > span{display:block;height:100%;background:var(--accent);border-radius:999px}
+.bar.warn > span{background:var(--warn)}
+.bar.bad > span{background:var(--bad)}
+footer{margin-top:34px;color:var(--muted);font-size:13.5px;border-top:1px solid var(--line);padding-top:18px}
+#banner{display:none;margin:16px 0 0;padding:12px 16px;border-radius:12px;background:rgba(239,68,68,.12);
+  border:1px solid rgba(239,68,68,.4);color:#fecaca;font-size:14px}
+html[data-theme="light"] #banner{color:#991b1b}
+#banner.show{display:block}
+.mono{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+@media (max-width:520px){.wrap{padding:24px 16px 44px}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <nav class="nav">
+      <a href="/">Завантаження</a>
+      <a href="/web/">Web-клієнт</a>
+      <a href="/status/">Статус</a>
+    </nav>
+    <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Перемкнути тему">
+      <svg class="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      <svg class="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <span id="theme-label">Світла</span>
+    </button>
+  </div>
+
+  <header>
+    <h1>Стан сервісу</h1>
+    <p class="sub">ID-сервер, relay, вебклієнт і сторінка завантажень <b>rust.prokop.pp.ua</b>. Перевірка щохвилини, історія за 24 години.</p>
+    <div class="badges">
+      <span id="overall" class="badge warn"><span class="dot"></span><span id="overall-text">Завантаження даних…</span></span>
+      <span class="badge">оновлено <span id="updated" class="mono">—</span></span>
+      <span class="badge">автооновлення 30 с</span>
+    </div>
+    <div id="banner">Не вдалося завантажити <code>status.json</code>. Показуються останні відомі дані.</div>
+  </header>
+
+  <div id="grid" class="grid"></div>
+
+  <div class="host">
+    <div class="card">
+      <div class="cname">Сервер</div>
+      <div class="cdet">Ubuntu · 132.145.56.233</div>
+      <div class="stats" id="host"></div>
+    </div>
+  </div>
+
+  <footer>
+    RustDesk · <a href="https://github.com/ProkopKiev/rustdesk-custom" rel="noopener">github.com/ProkopKiev/rustdesk-custom</a> ·
+    AGPLv3. Сторінка статична, дані генерує локальний пробник раз на хвилину.
+  </footer>
+</div>
+
+<script>
+(function(){
+  var LS='rd-theme';
+  var root=document.documentElement, label=document.getElementById('theme-label');
+  function apply(t){root.setAttribute('data-theme',t);label.textContent=t==='dark'?'Світла':'Темна';}
+  apply(localStorage.getItem(LS)||'dark');
+  document.getElementById('theme-toggle').addEventListener('click',function(){
+    var t=root.getAttribute('data-theme')==='dark'?'light':'dark';
+    localStorage.setItem(LS,t);apply(t);
+  });
+
+  var grid=document.getElementById('grid');
+  var hostEl=document.getElementById('host');
+  var banner=document.getElementById('banner');
+  var last=null;
+
+  function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+  function bytes(n){
+    if(n==null) return '—';
+    var u=['Б','КБ','МБ','ГБ','ТБ'],i=0;
+    while(n>=1024&&i<u.length-1){n/=1024;i++;}
+    return (i===0?n:n.toFixed(1))+' '+u[i];
+  }
+  function uptime(sec){
+    if(sec==null) return '—';
+    var d=Math.floor(sec/86400),h=Math.floor(sec%86400/3600),m=Math.floor(sec%3600/60);
+    if(d) return d+' д '+h+' год';
+    if(h) return h+' год '+m+' хв';
+    return m+' хв';
+  }
+  function hhmmss(ts){
+    if(!ts) return '—';
+    var d=new Date(ts*1000);
+    return d.toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  }
+
+  function render(data){
+    last=data;
+    var anyBad=data.checks.some(function(c){return !c.ok;});
+    var overall=document.getElementById('overall');
+    overall.className='badge '+(anyBad?'bad':'ok');
+    document.getElementById('overall-text').textContent=anyBad?'Є проблеми':'Усі сервіси працюють';
+    document.getElementById('updated').textContent=hhmmss(data.updated);
+
+    grid.innerHTML=data.checks.map(function(c){
+      var bars='';
+      var hist=c.history||[];
+      for(var i=0;i<Math.max(60,hist.length);i++){
+        var idx=i-(60-hist.length);
+        if(idx<0){bars+='<i class="empty"></i>';continue;}
+        var s=hist[idx];
+        bars+='<i class="'+(s[0]?'':'bad')+'" title="'+hhmmss(data.updated-(hist.length-1-idx)*60)+' · '+(s[0]?'OK':'збій')+' · '+s[1]+' мс"></i>';
+      }
+      var up=c.uptime24==null?'—':c.uptime24.toFixed(1)+'%';
+      return '<div class="card">'
+        + '<div class="chead"><div><div class="cname">'+esc(c.name)+'</div>'
+        + '<div class="cdet">'+esc(c.detail||'')+'</div></div>'
+        + '<span class="pill '+(c.ok?'ok':'bad')+'">'+(c.ok?'Працює':'Збій')+'</span></div>'
+        + '<div class="meta"><span>за 24 год: <b>'+up+'</b></span><span class="mono">'+(c.ms?c.ms+' мс':'—')+'</span></div>'
+        + '<div class="bars">'+bars+'</div>'
+        + '</div>';
+    }).join('');
+
+    var h=data.host||{};
+    var memPct=h.mem_total?Math.round(h.mem_used/h.mem_total*100):null;
+    var diskPct=h.disk_total?Math.round(h.disk_used/h.disk_total*100):null;
+    hostEl.innerHTML=
+      '<div class="stat"><div class="k">Аптайм</div><div class="v">'+uptime(h.uptime)+'</div></div>'
+      + '<div class="stat"><div class="k">Навантаження</div><div class="v mono">'+(h.load?h.load.join(' / '):'—')+'</div></div>'
+      + '<div class="stat"><div class="k">Памʼять</div><div class="v">'+bytes(h.mem_used)+' <small>з '+bytes(h.mem_total)+'</small></div>'
+      + '<div class="bar '+(memPct>90?'bad':memPct>75?'warn':'')+'"><span style="width:'+(memPct||0)+'%"></span></div></div>'
+      + '<div class="stat"><div class="k">Диск</div><div class="v">'+bytes(h.disk_used)+' <small>з '+bytes(h.disk_total)+'</small></div>'
+      + '<div class="bar '+(diskPct>90?'bad':diskPct>75?'warn':'')+'"><span style="width:'+(diskPct||0)+'%"></span></div></div>';
+  }
+
+  function load(){
+    fetch('status.json?t='+Date.now(),{cache:'no-store'})
+      .then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
+      .then(function(d){banner.classList.remove('show');render(d);})
+      .catch(function(){banner.classList.add('show');});
+  }
+  load();
+  setInterval(load,30000);
+})();
+</script>
+</body>
+</html>
