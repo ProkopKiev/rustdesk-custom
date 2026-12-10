@@ -1,14 +1,14 @@
 [Desktop Entry]
-Name=RustDesk
+Name=BUREVII
 GenericName=Remote Desktop
-Comment=Remote Desktop
+Comment=BUREVII secure remote access
 Exec=rustdesk %u
 Icon=rustdesk
 Terminal=false
 Type=Application
 StartupNotify=true
 Categories=Network;RemoteAccess;GTK;
-Keywords=internet;linux;dart;rust;remote-control;p2p;teamviewer;rust-lang;rdp;remote-desktop;vnc;
+Keywords=burevii;internet;linux;dart;rust;remote-control;p2p;teamviewer;rust-lang;rdp;remote-desktop;vnc;
 Actions=new-window;
 StartupWMClass=rustdesk
 
