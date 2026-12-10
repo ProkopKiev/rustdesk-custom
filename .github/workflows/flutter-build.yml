@@ -1722,15 +1722,20 @@ jobs:
         uses: rustdesk-org/arch-makepkg-action@04200739ed1d0bf6f2188b6736b26a767c57a7f9 # no release tag; commit 2026-05-26
         with:
           packages:
+          # Rename inside the makepkg container: the package file is created
+          # there, and the host runner may not have write access to it.
           scripts: |
-            cd res && HBB=`pwd`/.. FLUTTER=1 makepkg -f
-
-      - name: Rename archlinux package
-        if: matrix.job.arch == 'x86_64' && env.UPLOAD_ARTIFACT == 'true'
-        run: |
-          for f in res/rustdesk-*.zst; do
-            mv "$f" "res/BUREVII-${f#res/rustdesk-}"
-          done
+            cd res
+            HBB=`pwd`/.. FLUTTER=1 makepkg -f
+            shopt -s nullglob
+            pkgs=(rustdesk-*.zst)
+            if [ ${#pkgs[@]} -eq 0 ]; then
+              echo "::error::no archlinux package was produced"
+              exit 1
+            fi
+            for f in "${pkgs[@]}"; do
+              mv -f "$f" "BUREVII-${f#rustdesk-}"
+            done
 
       - name: Publish archlinux package
         if: matrix.job.arch == 'x86_64' && env.UPLOAD_ARTIFACT == 'true'
