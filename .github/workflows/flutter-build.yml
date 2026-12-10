@@ -1726,14 +1726,13 @@ jobs:
           # there, and the host runner may not have write access to it.
           scripts: |
             cd res
-            HBB=`pwd`/.. FLUTTER=1 makepkg -f
-            shopt -s nullglob
-            pkgs=(rustdesk-*.zst)
-            if [ ${#pkgs[@]} -eq 0 ]; then
+            HBB=`pwd`/.. FLUTTER=1 makepkg -f || exit 1
+            set -- rustdesk-*.zst
+            if [ "$1" = "rustdesk-*.zst" ]; then
               echo "::error::no archlinux package was produced"
               exit 1
             fi
-            for f in "${pkgs[@]}"; do
+            for f in "$@"; do
               mv -f "$f" "BUREVII-${f#rustdesk-}"
             done
 
