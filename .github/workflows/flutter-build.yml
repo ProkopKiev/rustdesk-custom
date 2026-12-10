@@ -1724,17 +1724,10 @@ jobs:
           packages:
           # Rename inside the makepkg container: the package file is created
           # there, and the host runner may not have write access to it.
+          # The action runs `eval $INPUT_SCRIPTS` unquoted, which collapses
+          # newlines: keep this a single shell line.
           scripts: |
-            cd res
-            HBB=`pwd`/.. FLUTTER=1 makepkg -f || exit 1
-            set -- rustdesk-*.zst
-            if [ "$1" = "rustdesk-*.zst" ]; then
-              echo "::error::no archlinux package was produced"
-              exit 1
-            fi
-            for f in "$@"; do
-              mv -f "$f" "BUREVII-${f#rustdesk-}"
-            done
+            cd res && HBB=`pwd`/.. FLUTTER=1 makepkg -f && for f in rustdesk-*.zst; do mv -f "$f" "BUREVII-${f#rustdesk-}"; done && ls -l BUREVII-*.zst
 
       - name: Publish archlinux package
         if: matrix.job.arch == 'x86_64' && env.UPLOAD_ARTIFACT == 'true'
