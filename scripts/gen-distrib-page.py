@@ -11,25 +11,25 @@ BUILD_DATE = "2026-12-10"
 
 # name -> (size in bytes, sha256)
 FILES = {
-    f"BUREVII-{VERSION}-x86_64.msi": (0, "—"),
-    f"BUREVII-{VERSION}-x86_64.exe": (0, "—"),
-    f"BUREVII-{VERSION}-aarch64.msi": (0, "—"),
-    f"BUREVII-{VERSION}-aarch64.exe": (0, "—"),
-    f"BUREVII-{VERSION}-x86_64.dmg": (0, "—"),
-    f"BUREVII-{VERSION}-aarch64.dmg": (0, "—"),
-    f"BUREVII-{VERSION}-x86_64.deb": (0, "—"),
-    f"BUREVII-{VERSION}-0.x86_64.rpm": (0, "—"),
-    f"BUREVII-{VERSION}-0.x86_64-suse.rpm": (0, "—"),
-    f"BUREVII-{VERSION}-0-x86_64.pkg.tar.zst": (0, "—"),
-    f"BUREVII-{VERSION}-x86_64.AppImage": (0, "—"),
-    f"BUREVII-{VERSION}-aarch64.deb": (0, "—"),
-    f"BUREVII-{VERSION}-0.aarch64.rpm": (0, "—"),
-    f"BUREVII-{VERSION}-0.aarch64-suse.rpm": (0, "—"),
-    f"BUREVII-{VERSION}-aarch64.AppImage": (0, "—"),
-    f"BUREVII-{VERSION}-universal.apk": (0, "—"),
-    f"BUREVII-{VERSION}-aarch64.apk": (0, "—"),
-    f"BUREVII-{VERSION}-armv7.apk": (0, "—"),
-    f"BUREVII-{VERSION}-x86_64.apk": (0, "—"),
+    f"BUREVII-{VERSION}-x86_64.msi": (24863290, "bf2eef1c052d4de88cc9aeac9e26908c1a5f52dee87ec3ae5747e855a78c4c76"),
+    f"BUREVII-{VERSION}-x86_64.exe": (24495104, "5a654bd3fc269ff1bea489aafde1f7f6256031f82d2341009cdf851f849d0798"),
+    f"BUREVII-{VERSION}-aarch64.msi": (22942373, "ec6813eabfade2d230cc5dd1bb49bbbc96db4753fe0938e7c1ca1e91545f6d87"),
+    f"BUREVII-{VERSION}-aarch64.exe": (22450176, "7733e5a98c75c843a90ca44b0cea02ff8b0861055297b9ca0734d39e8715444e"),
+    f"BUREVII-{VERSION}-x86_64.dmg": (32568553, "951b0e333ddc9eac137ad4ffaea927d5f100526e40ec9ae3113829f56aaab855"),
+    f"BUREVII-{VERSION}-aarch64.dmg": (26167791, "1f4f35b98cd24ccbf9aad771239d153d53bdf79ceb6c0e18c76bde1a67f2e9bb"),
+    f"BUREVII-{VERSION}-x86_64.deb": (23554184, "327f1359ec41db8fee876a1a887e49c1013aca1ecf135850f35c70dca00a7fd0"),
+    f"BUREVII-{VERSION}-0.x86_64.rpm": (31792381, "bc664721db9d55caa12eb780609859eba05d1e7cbd12aabe2ebc3bdf75af4440"),
+    f"BUREVII-{VERSION}-0.x86_64-suse.rpm": (31792416, "81afecde41eaf508cc078a8e0a4f47a37ed5d07dcdee28463f2187bc4633603e"),
+    f"BUREVII-{VERSION}-0-x86_64.pkg.tar.zst": (25410427, "78d779f29d91d31674475363bda15399a018492ed338844df373e9f8cb96b2f9"),
+    f"BUREVII-{VERSION}-x86_64.AppImage": (85998072, "5b0f2430e9d71790aaba6a289ab14f328812766e6209cf7114f2c79521c7eb14"),
+    f"BUREVII-{VERSION}-aarch64.deb": (21844936, "d44713e7f238b8ff6800d438a6bd934c171039871ee7220a62dee7a83f393790"),
+    f"BUREVII-{VERSION}-0.aarch64.rpm": (31023831, "1a7462091e3292cee740ce472ce39b4eb24feb5814f9939a22f8ead8c864bedd"),
+    f"BUREVII-{VERSION}-0.aarch64-suse.rpm": (31023908, "18fcf3b20347a1d15910e6529b9b853de74bde8e889e9ce0fdfd57c53d36f1e8"),
+    f"BUREVII-{VERSION}-aarch64.AppImage": (82901512, "4312e5a147f9fb3ab4549aff44ca82ed94fdabdfc32212a9badd9c4d83289fef"),
+    f"BUREVII-{VERSION}-universal.apk": (71760255, "2d3509f2082919ebbc7e9f0dea8a34d8abeb7c9b9e1470e7cfd22fadaace0148"),
+    f"BUREVII-{VERSION}-aarch64.apk": (27048416, "9574c495a6f7f58fa087b83564bf5e3b855cdf03188e797a4859d12d2a9b9ed9"),
+    f"BUREVII-{VERSION}-armv7.apk": (25660635, "8c4155ec64dd04f4bf86e63ba09f3a86c4066756b2b429186275917957451ba0"),
+    f"BUREVII-{VERSION}-x86_64.apk": (26468555, "96158d58d8d592b39359795b523e15acc20ac2d578805d9f2ef68ba440cf3e40"),
 }
 
 SERVER = "rust.prokop.pp.ua"
@@ -232,9 +232,10 @@ def main(outdir):
     mac_pre = (
         f'<pre><span class="c"># Intel:         BUREVII-{VERSION}-x86_64.dmg</span>\n'
         f'<span class="c"># Apple Silicon: BUREVII-{VERSION}-aarch64.dmg</span>\n'
-        'hdiutil attach &lt;ваш.dmg&gt;\n'
-        'cp -R /Volumes/BUREVII/BUREVII.app /Applications/\n'
-        'hdiutil detach /Volumes/BUREVII\n'
+        'mkdir -p /tmp/burevii\n'
+        'hdiutil attach -nobrowse -mountpoint /tmp/burevii &lt;ваш.dmg&gt;\n'
+        'cp -R /tmp/burevii/BUREVII.app /Applications/\n'
+        'hdiutil detach /tmp/burevii\n'
         'open /Applications/BUREVII.app</pre>'
     )
     win_section = section("windows", "Windows", "x64 · ARM64", "", [table(win_rows)])
