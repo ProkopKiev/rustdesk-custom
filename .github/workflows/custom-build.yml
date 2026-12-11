@@ -2,16 +2,6 @@ name: Build custom RustDesk client
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'custom/**'
-      - 'libs/**'
-      - 'src/**'
-      - 'flutter/**'
-      - 'res/**'
-      - 'build.py'
-      - '.github/workflows/**'
 
 # The reused upstream pipeline publishes every artifact to a rolling
 # prerelease named after `upload-tag` (here: `custom`), so it needs write
